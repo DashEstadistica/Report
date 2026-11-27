@@ -7,33 +7,34 @@
     
     <script>
         (function() {
+            function serializeArg(arg) {
+                if (arg instanceof Error) {
+                    return arg.message + (arg.stack ? "\nStack: " + arg.stack : "");
+                }
+                return typeof arg === 'object' ? JSON.stringify(arg) : String(arg);
+            }
+
             var oldLog = console.log;
             console.log = function() {
-                var args = Array.prototype.slice.call(arguments).map(function(arg) {
-                    return typeof arg === 'object' ? JSON.stringify(arg) : String(arg);
-                });
+                var args = Array.prototype.slice.call(arguments).map(serializeArg);
                 var msg = "Console Log: " + args.join(" ");
-                fetch('/log_error.php?msg=' + encodeURIComponent(msg));
+                fetch('log_error.php?msg=' + encodeURIComponent(msg));
                 oldLog.apply(console, arguments);
             };
 
             var oldError = console.error;
             console.error = function() {
-                var args = Array.prototype.slice.call(arguments).map(function(arg) {
-                    return typeof arg === 'object' ? JSON.stringify(arg) : String(arg);
-                });
+                var args = Array.prototype.slice.call(arguments).map(serializeArg);
                 var msg = "Console Error: " + args.join(" ");
-                fetch('/log_error.php?msg=' + encodeURIComponent(msg));
+                fetch('log_error.php?msg=' + encodeURIComponent(msg));
                 oldError.apply(console, arguments);
             };
 
             var oldWarn = console.warn;
             console.warn = function() {
-                var args = Array.prototype.slice.call(arguments).map(function(arg) {
-                    return typeof arg === 'object' ? JSON.stringify(arg) : String(arg);
-                });
+                var args = Array.prototype.slice.call(arguments).map(serializeArg);
                 var msg = "Console Warn: " + args.join(" ");
-                fetch('/log_error.php?msg=' + encodeURIComponent(msg));
+                fetch('log_error.php?msg=' + encodeURIComponent(msg));
                 oldWarn.apply(console, arguments);
             };
         })();
@@ -43,14 +44,14 @@
             if (error && error.stack) {
                 errMsg += "\nStack: " + error.stack;
             }
-            fetch('/log_error.php?msg=' + encodeURIComponent(errMsg));
+            fetch('log_error.php?msg=' + encodeURIComponent(errMsg));
         };
         window.onunhandledrejection = function(event) {
             var errMsg = "Unhandled Rejection: " + event.reason;
             if (event.reason && event.reason.stack) {
                 errMsg += "\nStack: " + event.reason.stack;
             }
-            fetch('/log_error.php?msg=' + encodeURIComponent(errMsg));
+            fetch('log_error.php?msg=' + encodeURIComponent(errMsg));
         };
         // Auto-run interactive tests if ?run_test=true is in URL
         if (window.location.search.indexOf('run_test=true') !== -1) {
@@ -111,15 +112,18 @@
                             console.warn("Assertion Failed: Overlay for t2 should be hidden when year=2025 and Sex=Masculino");
                         }
                         
-                        // Other charts should show "Este grafico no cuenta con este detalle" overlay
+                        // Other charts should show "Este gráfico no cuenta con este detalle" overlay
                         ["t1", "t3", "t4", "t5", "t6", "ranking"].forEach(function(id) {
                             var ov = document.getElementById("overlay-" + id);
                             if (!ov || !ov.classList.contains("visible")) {
                                 console.warn("Assertion Failed: Overlay for " + id + " should be visible when Sex filter is active");
                             } else {
                                 var span = ov.querySelector("span:nth-of-type(1)");
-                                if (span && span.innerText !== "Este grafico no cuenta con este detalle") {
-                                    console.warn("Assertion Failed: Overlay text for " + id + " is not correct: " + span.innerText);
+                                if (span) {
+                                    var expectedText = (id === "ranking") ? "El ranking solo se muestra con el filtro de año" : "Este gráfico no cuenta con este detalle";
+                                    if (span.innerText !== expectedText) {
+                                        console.warn("Assertion Failed: Overlay text for " + id + " is not correct: " + span.innerText);
+                                    }
                                 }
                             }
                         });
@@ -555,6 +559,19 @@
             box-shadow: var(--accent-glow) 0 0 0 3px;
         }
 
+        /* Glowing Active Filter Outline */
+        .filter-select.active-filter {
+            border-color: var(--accent-primary) !important;
+            box-shadow: 0 0 8px var(--accent-glow) !important;
+            background-image: linear-gradient(rgba(255, 255, 255, 0.01), rgba(255, 255, 255, 0.04));
+        }
+
+        .dark-mode .filter-select.active-filter {
+            background-color: rgba(59, 130, 246, 0.08) !important;
+            border-color: #60a5fa !important;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.25) !important;
+        }
+
         /* KPI Cards Grid */
         .kpis-grid {
             display: grid;
@@ -681,6 +698,17 @@
         }
 
         /* Card Container */
+        @keyframes cardEntrance {
+            from {
+                opacity: 0;
+                transform: translateY(15px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
         .dashboard-card {
             background: var(--bg-card);
             border: 1px solid var(--border-color);
@@ -690,7 +718,25 @@
             display: flex;
             flex-direction: column;
             gap: 1rem;
-            transition: var(--transition-smooth);
+            transition: transform 0.4s cubic-bezier(0.165, 0.84, 0.44, 1), 
+                        box-shadow 0.4s cubic-bezier(0.165, 0.84, 0.44, 1), 
+                        border-color 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+            animation: cardEntrance 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+
+        /* Staggered entry delay for the main dashboard cards */
+        .dashboard-grid > div:nth-child(1) .dashboard-card { animation-delay: 0.04s; }
+        .dashboard-grid > div:nth-child(2) .dashboard-card { animation-delay: 0.08s; }
+        .dashboard-grid > div:nth-child(3) .dashboard-card { animation-delay: 0.12s; }
+        .dashboard-grid > div:nth-child(4) .dashboard-card { animation-delay: 0.16s; }
+        .dashboard-grid > div:nth-child(5) .dashboard-card { animation-delay: 0.20s; }
+        .dashboard-grid > div:nth-child(6) .dashboard-card { animation-delay: 0.24s; }
+        .dashboard-grid > div:nth-child(7) .dashboard-card { animation-delay: 0.28s; }
+
+        .dashboard-card:hover {
+            transform: translateY(-5px);
+            border-color: var(--accent-primary);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12), 0 0 15px var(--accent-glow);
         }
 
         .dashboard-card-header {
@@ -1396,7 +1442,7 @@
 
                         <!-- Admin Access Dropdown Panel -->
                         <div id="admin-access-panel"
-                            style="display:none; position:absolute; top:48px; right:0; width:280px; background:var(--bg-card); border:1px solid var(--border-color); border-radius:12px; box-shadow:0 8px 32px rgba(0,0,0,0.18); z-index:999; overflow:hidden; animation: slideDown 0.2s ease;">
+                            style="display:none; position:absolute; top:48px; right:0; width:320px; background:var(--bg-card); border:1px solid var(--border-color); border-radius:12px; box-shadow:0 8px 32px rgba(0,0,0,0.18); z-index:999; overflow:hidden; animation: slideDown 0.2s ease;">
 
                             <!-- Panel header -->
                             <div style="padding:1rem 1.25rem 0.75rem; border-bottom:1px solid var(--border-color); display:flex; align-items:center; gap:0.6rem;">
@@ -1422,9 +1468,13 @@
                             </div>
 
                             <!-- Admin Controls (shown when unlocked) -->
-                            <div id="admin-controls" style="display:none; padding:0.75rem 1rem; flex-direction:column; gap:0.5rem;">
-                                <button class="btn btn-primary" style="width:100%; justify-content:flex-start; gap:0.5rem;" onclick="closeAdminAccessPanel(); loadDashboardData(true);">
-                                    <i class="ph ph-arrows-clockwise"></i> Sincronizar Google Sheets
+                            <div id="admin-controls" style="display:none; padding:0.75rem 1rem; flex-direction:column; gap:0.6rem;">
+                                <div style="display:flex; flex-direction:column; gap:0.3rem;">
+                                    <label for="admin-sheet-id" style="font-size:0.75rem; font-weight:600; color:var(--text-primary);">Enlace o ID de Google Sheets / Drive:</label>
+                                    <input type="text" id="admin-sheet-id" placeholder="Enlace o ID de Google Sheets..." style="font-size:0.75rem; padding:0.45rem 0.6rem; border:1px solid var(--border-color); border-radius:8px; background:var(--bg-main); color:var(--text-primary); outline:none;">
+                                </div>
+                                <button class="btn btn-primary" style="width:100%; justify-content:center; gap:0.5rem;" onclick="syncWithGoogleSheetsFromPanel()">
+                                    <i class="ph ph-arrows-clockwise"></i> Guardar y Sincronizar
                                 </button>
                                 <!--<button class="btn btn-outline btn-success" style="width:100%; justify-content:flex-start; gap:0.5rem;" onclick="exportToPDF(); closeAdminAccessPanel();">
                                     <i class="ph ph-file-pdf"></i> Exportar PDF Ejecutivo
@@ -1639,7 +1689,7 @@
                                 <h3>TABLA 2: Matrícula por Sexo</h3>
                                 <p>Distribución de matrícula según sexo</p>
                             </div>
-                            <div class="dashboard-card-actions">
+                            <div class="dashboard-card-actions" style="display: none;">
                                 <div class="toggle-btn-group" data-chart="chart-t2">
                                     <button class="toggle-btn active" onclick="changeChartDim('chart-t2', 'UGEL')">UGEL</button>
                                     <button class="toggle-btn" onclick="changeChartDim('chart-t2', 'Sexo')">Sexo</button>
@@ -1919,7 +1969,7 @@
                     <div style="font-size:0.92rem; line-height: 1.6; display:flex; flex-direction:column; gap:1rem;">
                         <p>Este sistema ha sido diseñado como un <strong>Dashboard Premium Tipo Power BI</strong> para el análisis exhaustivo de la matrícula, docentes, administrativos y locales educativos bajo la administración de la <strong>Dirección Regional de Educación de Piura (DREP)</strong>.</p>
                         
-                        <h4 style="font-family:'Outfit'; margin-top:0.5rem; color:var(--accent-primary);">1. Estructura de Datos Requerida (Excel)</h4>
+                        <!--<h4 style="font-family:'Outfit'; margin-top:0.5rem; color:var(--accent-primary);">1. Estructura de Datos Requerida (Excel)</h4>
                         <p>Para cargar información actualizada, el archivo Excel debe contener 6 hojas obligatorias tituladas de cualquiera de las dos siguientes formas:</p>
                         <table style="width: 100%; border-collapse: collapse; margin:0.5rem 0; font-size: 0.82rem;">
                             <thead>
@@ -1961,16 +2011,16 @@
                                     <td style="padding: 0.5rem; border:1px solid var(--border-color);">Año, UGEL, Nivel, Gestión, Área, Total</td>
                                 </tr>
                             </tbody>
-                        </table>
+                        </table>-->
 
-                        <h4 style="font-family:'Outfit'; margin-top:0.5rem; color:var(--accent-primary);">2. Seguridad y Persistencia de Actualizaciones</h4>
+                        <h4 style="font-family:'Outfit'; margin-top:0.5rem; color:var(--accent-primary);">1. Seguridad y Persistencia de Actualizaciones</h4>
                         <ul>
-                            <li><strong>Cargar Excel (Consulta):</strong> Permite arrastrar o seleccionar un archivo de forma temporal. Al recargar la página, se perderán estos datos para no afectar a otros usuarios.</li>
+                            <!--<li><strong>Cargar Excel (Consulta):</strong> Permite arrastrar o seleccionar un archivo de forma temporal. Al recargar la página, se perderán estos datos para no afectar a otros usuarios.</li>-->
                             <li><strong>Actualizar Data (Administrador):</strong> Requiere la contraseña oficial (<code>DREP2026</code>). Al ingresar la clave correcta, los datos del Excel cargado se almacenan de forma persistente en el navegador (en <code>localStorage</code>). La base de datos permanecerá activa incluso si se apaga el equipo o se refresca el navegador.</li>
-                            <li><strong>Restablecer Demo:</strong> Si desea borrar los datos subidos y volver a ver los datos históricos de demostración, haga clic en el botón de restablecer data demo en la barra lateral.</li>
+                            <!--<li><strong>Restablecer Demo:</strong> Si desea borrar los datos subidos y volver a ver los datos históricos de demostración, haga clic en el botón de restablecer data demo en la barra lateral.</li>-->
                         </ul>
                         
-                        <h4 style="font-family:'Outfit'; margin-top:0.5rem; color:var(--accent-primary);">3. Colores por UGEL Asignados</h4>
+                        <h4 style="font-family:'Outfit'; margin-top:0.5rem; color:var(--accent-primary);">2. Colores por UGEL Asignados</h4>
                         <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top:0.5rem;">
                             <span class="btn" style="background:#e11d48; color:white; font-size:0.72rem;">DRE Piura</span>
                             <span class="btn" style="background:#FF6B6B; color:white; font-size:0.72rem;">UGEL Ayabaca</span>
@@ -2114,13 +2164,27 @@
 
         async function initApp() {
             try { loadThemeFromStorage(); } catch(e) { console.error("Theme load failed", e); }
-            try { await loadDashboardData(); } catch(e) { console.error("Data load failed", e); }
+            try { await loadDashboardData(false, true); } catch(e) { console.error("Data load failed", e); }
             try { initLeafletMap(); } catch(e) { console.error("Leaflet map initialization failed", e); }
             try { populateFilters(); } catch(e) { console.error("Populate filters failed", e); }
             try { initLocalesChartsHTML(); } catch(e) { console.error("Locales HTML initialization failed", e); }
             try { applyFilters(true); } catch(e) { console.error("Apply filters failed", e); }
             try { initDataTables(); } catch(e) { console.error("DataTables initialization failed", e); }
+
+            // Automatic periodic refresh (every 3 minutes) without user intervention
+            if (!window._sheetsAutoRefreshInterval) {
+                window._sheetsAutoRefreshInterval = setInterval(() => {
+                    loadDashboardData(false, true);
+                }, 3 * 60 * 1000);
+            }
         }
+
+        // Auto-refresh when tab gains focus / comes into view
+        document.addEventListener("visibilitychange", function() {
+            if (document.visibilityState === "visible") {
+                loadDashboardData(false, true);
+            }
+        });
 
         // THEME MANAGEMENT
         function toggleTheme() {
@@ -2347,50 +2411,140 @@
             return data;
         }
 
-                // LOAD DASHBOARD DATA FROM GOOGLE SHEETS
-        async function loadDashboardData(isManualUpdate = false) {
-            // Try loading from localStorage first to keep it fast
-            if (!isManualUpdate) {
-                const loaded = SafeStorage.getItem("drep_data_loaded");
-                if (loaded === "true") {
-                    try {
-                        const rawMatriculaArea = SafeStorage.getItem("drep_data_matriculaArea");
-                        const rawMatriculaSexo = SafeStorage.getItem("drep_data_matriculaSexo");
-                        const rawDocentes = SafeStorage.getItem("drep_data_docentes");
-                        const rawNoDocentes = SafeStorage.getItem("drep_data_noDocentes");
-                        const rawServicios = SafeStorage.getItem("drep_data_servicios");
-                        const rawLocales = SafeStorage.getItem("drep_data_locales");
+        // GOOGLE SHEETS CONFIGURATION
+        const DEFAULT_GOOGLE_SHEET_ID = "10nwbb-Ppbnl-d44WY9JfkehhfptJbUf2yGXRkEHDbhw";
 
-                        const ma = rawMatriculaArea ? JSON.parse(rawMatriculaArea) : null;
-                        const ms = rawMatriculaSexo ? JSON.parse(rawMatriculaSexo) : null;
-                        const dc = rawDocentes ? JSON.parse(rawDocentes) : null;
-                        const nd = rawNoDocentes ? JSON.parse(rawNoDocentes) : null;
-                        const sv = rawServicios ? JSON.parse(rawServicios) : null;
-                        const lc = rawLocales ? JSON.parse(rawLocales) : null;
+        function getEffectiveSheetId() {
+            const saved = SafeStorage.getItem("drep_sheets_id");
+            if (!saved || saved === "1_pjUc6QBclcRSB1kzIIX0-Rjn2XfmyvS") {
+                SafeStorage.setItem("drep_sheets_id", DEFAULT_GOOGLE_SHEET_ID);
+                return DEFAULT_GOOGLE_SHEET_ID;
+            }
+            return saved;
+        }
 
-                        if (Array.isArray(ma) && ma.length > 0 &&
-                            Array.isArray(ms) && ms.length > 0 &&
-                            Array.isArray(dc) && dc.length > 0 &&
-                            Array.isArray(nd) && nd.length > 0 &&
-                            Array.isArray(sv) && sv.length > 0 &&
-                            Array.isArray(lc) && lc.length > 0) {
-                            
-                            window.dashboardData = {
-                                matriculaArea: ma,
-                                matriculaSexo: ms,
-                                docentes: dc,
-                                noDocentes: nd,
-                                servicios: sv,
-                                locales: lc
-                            };
-                            console.log("Data loaded successfully from localStorage cache.");
-                            return; // Loaded from cache, skip initial fetch
-                        } else {
-                            console.warn("Cached data is empty or invalid. Fetching fresh data.");
-                        }
-                    } catch(err) {
-                        console.error("Error reading cache from localStorage", err);
+        // BROWSER-SAFE JSONP GOOGLE SHEETS FETCHER (BYPASSES ALL CORS RESTRICTIONS)
+        function fetchGvizJsonp(sheetId, sheetName, timeoutMs = 20000) {
+            return new Promise((resolve, reject) => {
+                const callbackName = 'gviz_cb_' + Math.random().toString(36).substring(2, 10);
+                let timer = null;
+
+                const cleanup = () => {
+                    if (timer) clearTimeout(timer);
+                    try { delete window[callbackName]; } catch(e) { window[callbackName] = undefined; }
+                    const scriptTag = document.getElementById(callbackName);
+                    if (scriptTag && scriptTag.parentNode) {
+                        scriptTag.parentNode.removeChild(scriptTag);
                     }
+                };
+
+                window[callbackName] = function(json) {
+                    cleanup();
+                    try {
+                        if (!json || json.status !== 'ok') {
+                            const errMsg = (json && json.errors && json.errors[0]) ? json.errors[0].message : 'Error en la respuesta de Google Sheets';
+                            return reject(new Error(errMsg));
+                        }
+                        if (!json.table || !Array.isArray(json.table.cols) || !Array.isArray(json.table.rows)) {
+                            return reject(new Error('Estructura de tabla inválida en ' + sheetName));
+                        }
+                        const cols = json.table.cols.map(c => c ? (c.label || c.id || '') : '');
+                        const rows = json.table.rows.map(r => {
+                            const obj = {};
+                            if (r && Array.isArray(r.c)) {
+                                r.c.forEach((cell, idx) => {
+                                    const colName = cols[idx];
+                                    if (colName) {
+                                        obj[colName] = (cell && cell.v !== undefined && cell.v !== null) ? cell.v : '';
+                                    }
+                                });
+                            }
+                            return normalizeRow(obj);
+                        });
+                        resolve(rows);
+                    } catch(err) {
+                        reject(err);
+                    }
+                };
+
+                const script = document.createElement('script');
+                script.id = callbackName;
+                script.src = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=responseHandler:${callbackName}&sheet=${encodeURIComponent(sheetName)}&headers=1`;
+                script.onerror = function() {
+                    cleanup();
+                    reject(new Error(`No se pudo cargar la hoja "${sheetName}". Verifique permisos de Google Sheets.`));
+                };
+
+                timer = setTimeout(() => {
+                    cleanup();
+                    reject(new Error(`Tiempo de espera agotado al consultar la hoja "${sheetName}".`));
+                }, timeoutMs);
+
+                document.head.appendChild(script);
+            });
+        }
+
+        // LOAD DASHBOARD DATA FROM GOOGLE SHEETS (AUTOMATIC WITH SEAMLESS CACHE FALLBACK)
+        let isFetchingDashboardData = false;
+
+        async function loadDashboardData(isManualUpdate = false, isSilent = false) {
+            if (isFetchingDashboardData) return;
+            isFetchingDashboardData = true;
+
+            const sheetId = getEffectiveSheetId();
+
+            // Clear stale cache if from an older sheet ID to avoid showing zeroes or obsolete data
+            const cachedSheetId = SafeStorage.getItem("drep_cached_sheet_id");
+            if (cachedSheetId && cachedSheetId !== sheetId) {
+                SafeStorage.removeItem("drep_data_matriculaArea");
+                SafeStorage.removeItem("drep_data_matriculaSexo");
+                SafeStorage.removeItem("drep_data_docentes");
+                SafeStorage.removeItem("drep_data_noDocentes");
+                SafeStorage.removeItem("drep_data_servicios");
+                SafeStorage.removeItem("drep_data_locales");
+                SafeStorage.removeItem("drep_data_loaded");
+                SafeStorage.setItem("drep_cached_sheet_id", sheetId);
+            }
+
+            // Instant cache pre-load so page displays immediately without delay
+            let hasCachedData = false;
+            const loaded = SafeStorage.getItem("drep_data_loaded");
+
+            if (loaded === "true") {
+                try {
+                    const rawMatriculaArea = SafeStorage.getItem("drep_data_matriculaArea");
+                    const rawMatriculaSexo = SafeStorage.getItem("drep_data_matriculaSexo");
+                    const rawDocentes = SafeStorage.getItem("drep_data_docentes");
+                    const rawNoDocentes = SafeStorage.getItem("drep_data_noDocentes");
+                    const rawServicios = SafeStorage.getItem("drep_data_servicios");
+                    const rawLocales = SafeStorage.getItem("drep_data_locales");
+
+                    const ma = rawMatriculaArea ? JSON.parse(rawMatriculaArea) : null;
+                    const ms = rawMatriculaSexo ? JSON.parse(rawMatriculaSexo) : null;
+                    const dc = rawDocentes ? JSON.parse(rawDocentes) : null;
+                    const nd = rawNoDocentes ? JSON.parse(rawNoDocentes) : null;
+                    const sv = rawServicios ? JSON.parse(rawServicios) : null;
+                    const lc = rawLocales ? JSON.parse(rawLocales) : null;
+
+                    if (Array.isArray(ma) && ma.length > 0 &&
+                        Array.isArray(ms) && ms.length > 0 &&
+                        Array.isArray(dc) && dc.length > 0 &&
+                        Array.isArray(nd) && nd.length > 0 &&
+                        Array.isArray(sv) && sv.length > 0 &&
+                        Array.isArray(lc) && lc.length > 0) {
+                        
+                        window.dashboardData = {
+                            matriculaArea: ma,
+                            matriculaSexo: ms,
+                            docentes: dc,
+                            noDocentes: nd,
+                            servicios: sv,
+                            locales: lc
+                        };
+                        hasCachedData = true;
+                    }
+                } catch(err) {
+                    console.error("Error reading cache from localStorage", err);
                 }
             }
 
@@ -2400,58 +2554,72 @@
             }
 
             try {
-                // Fetch the 6 sheets using Google Visualization API (CSV format) which bypasses CORS issues!
-                const sheetNames = {
-                    matriculaArea: "TB_MATRICULA_GESTION_AREA",
-                    matriculaSexo: "TB_MATRICULA_SEXO",
-                    docentes: "TB_DOCENTES",
-                    noDocentes: "TB_NO_DOCENTE",
-                    servicios: "TB_SERVICIOS",
-                    locales: "TB_LOCALES"
+                // Candidate sheet names for each required table (supports Esquema A and B)
+                const sheetCandidates = {
+                    matriculaArea: ["TB_MATRICULA_GESTION_AREA", "TABLA 1: MATRICULA AREA Y GEOGRAFIA"],
+                    matriculaSexo: ["TB_MATRICULA_SEXO", "TABLA 2: MATRICULA SEXO"],
+                    docentes: ["TB_DOCENTES", "TABLA 3: DOCENTES"],
+                    noDocentes: ["TB_NO_DOCENTE", "TABLA 4: NO DOCENTES"],
+                    servicios: ["TB_SERVICIOS", "TABLA 5: SERVICIOS EDUCATIVOS"],
+                    locales: ["TB_LOCALES", "TABLA 6: LOCALES EDUCATIVOS"]
                 };
 
                 const parsedData = {};
 
-                // Fetch each sheet in parallel
+                // Fetch each sheet in parallel via JSONP (bypasses CORS restrictions)
                 await Promise.all(
-                    Object.entries(sheetNames).map(async ([key, sheetName]) => {
-                        const url = `https://docs.google.com/spreadsheets/d/1_pjUc6QBclcRSB1kzIIX0-Rjn2XfmyvS/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheetName)}`;
-                        const response = await fetch(url);
-                        if (!response.ok) throw new Error(`Error al descargar la hoja ${sheetName}`);
-                        const csvText = await response.text();
+                    Object.entries(sheetCandidates).map(async ([key, candidates]) => {
+                        let rows = null;
+                        let lastError = null;
+
+                        for (const sheetName of candidates) {
+                            try {
+                                const result = await fetchGvizJsonp(sheetId, sheetName);
+                                if (result && result.length > 0) {
+                                    rows = result;
+                                    break;
+                                }
+                            } catch(err) {
+                                lastError = err;
+                            }
+                        }
+
+                        if (!rows) {
+                            throw lastError || new Error(`No se encontró la hoja correspondiente a ${key} en el documento.`);
+                        }
                         
-                        // Parse CSV with SheetJS
-                        const workbook = XLSX.read(csvText, { type: 'string' });
-                        const firstSheetName = workbook.SheetNames[0];
-                        const worksheet = workbook.Sheets[firstSheetName];
-                        const json = XLSX.utils.sheet_to_json(worksheet);
-                        
-                        parsedData[key] = json.map(normalizeRow);
+                        parsedData[key] = rows;
                     })
                 );
 
                 window.dashboardData = parsedData;
 
-                // Persist the synced data in localStorage
+                // Persist the synced data in localStorage tagged with sheet ID
+                SafeStorage.setItem("drep_cached_sheet_id", sheetId);
                 saveDashboardToStorage();
 
-                if (isManualUpdate) {
-                    showToast("¡Base de datos sincronizada correctamente desde Google Sheets!", false);
+                console.log("Dashboard data successfully updated from Google Sheets.");
+
+                // If already initialized, dynamically refresh the UI components
+                if (window.map) {
                     populateFilters();
-                    clearAllFilters();
                     applyFilters(true);
                     updateDataTablesContent();
+                    if (!isSilent) {
+                        showToast("¡Base de datos sincronizada correctamente desde Google Sheets!", false);
+                    }
                 }
 
             } catch(e) {
-                console.error("Error fetching Google Sheets, fallback to Demo Mock", e);
+                console.warn("Could not fetch Google Sheets data via JSONP:", e);
                 if (isManualUpdate) {
-                    alert("Error al sincronizar: " + e.message + "\n\nAsegúrese de tener conexión a Internet y que la hoja esté pública.");
-                } else {
-                    // Generate mock data if nothing in cache
+                    alert("Error al sincronizar: " + e.message + "\n\nAsegúrese de que:\n1. El enlace esté público ('Cualquier persona con el vínculo puede ser lector').\n2. Si subió un archivo Excel a Drive, ábralo con Google Sheets y seleccione: 'Archivo' > 'Guardar como hoja de cálculo de Google'.");
+                } else if (!hasCachedData && !window.dashboardData) {
+                    // Generate mock data only if neither network nor cache are available
                     window.dashboardData = generateStructuredMockData();
                 }
             } finally {
+                isFetchingDashboardData = false;
                 if (isManualUpdate) {
                     document.body.style.cursor = "default";
                 }
@@ -2592,6 +2760,11 @@
                 // Show controls, hide gate
                 document.getElementById("admin-gate").style.display = "none";
                 document.getElementById("admin-controls").style.display = "flex";
+                // Populate current sheet ID / URL in admin input
+                const sheetInput = document.getElementById("admin-sheet-id");
+                if (sheetInput) {
+                    sheetInput.value = getEffectiveSheetId();
+                }
                 // Update status text
                 document.getElementById("admin-panel-status").innerHTML = 'Sesión Local &middot; <span style="color:#10b981;">Desbloqueado</span>';
                 // Show green dot
@@ -2623,6 +2796,20 @@
             if (navInfo) navInfo.style.display = "none";
             // Close panel
             closeAdminAccessPanel();
+        }
+
+        function syncWithGoogleSheetsFromPanel() {
+            const input = document.getElementById("admin-sheet-id");
+            if (input && input.value.trim()) {
+                let val = input.value.trim();
+                const match = val.match(/\/d\/([a-zA-Z0-9-_]+)/);
+                if (match) {
+                    val = match[1];
+                }
+                SafeStorage.setItem("drep_sheets_id", val);
+            }
+            closeAdminAccessPanel();
+            loadDashboardData(true);
         }
 
         // Close admin panel when clicking outside
@@ -2925,6 +3112,20 @@
                     locales: localesVal
                 };
 
+                // Update active-filter visual indicators
+                const filterIds = ["filter-year", "filter-ugel", "filter-level", "filter-area", "filter-sex", "filter-locales"];
+                filterIds.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) {
+                        const isFiltered = (el.value !== "Todos" && el.value !== "Todas");
+                        if (isFiltered) {
+                            el.classList.add("active-filter");
+                        } else {
+                            el.classList.remove("active-filter");
+                        }
+                    }
+                });
+
                 // Filter datasets safely (prevents crashes on blank/missing values)
                 const filterStandardTable = (dataset) => {
                     if (!dataset || !Array.isArray(dataset)) return [];
@@ -3139,9 +3340,25 @@
                     return;
                 }
 
-                // Hide ranking overlay
+                // Manage ranking overlay visibility
                 const ov = document.getElementById("overlay-ranking");
-                if (ov) ov.classList.remove("visible");
+                const isUgelFiltered = window.activeFilters && (window.activeFilters.ugel !== "Todas");
+                const isLevelFiltered = window.activeFilters && (window.activeFilters.level !== "Todos");
+                const isSexFiltered = window.activeFilters && (window.activeFilters.sex !== "Todos");
+                const isAreaFiltered = window.activeFilters && (window.activeFilters.area !== "Todas");
+                const isAnyFilterActive = isUgelFiltered || isLevelFiltered || isSexFiltered || isAreaFiltered;
+
+                if (ov) {
+                    if (isAnyFilterActive) {
+                        ov.classList.add("visible");
+                        const mainSpan = ov.querySelector("span:nth-of-type(1)");
+                        const subSpan = ov.querySelector("span:nth-of-type(2)");
+                        if (mainSpan) mainSpan.innerText = "El ranking solo se muestra con el filtro de año";
+                        if (subSpan) subSpan.innerText = "Oculto bajo otros filtros";
+                    } else {
+                        ov.classList.remove("visible");
+                    }
+                }
 
                 // Totals
                 const matArea = (window.filteredData && Array.isArray(window.filteredData.matriculaArea)) ? window.filteredData.matriculaArea : [];
@@ -3252,6 +3469,43 @@
             };
         }
 
+        // Aggregate by Sex and UGEL for stacked bar chart (chart-t2)
+        function getAggregateDataSexoUgel(dataset, isDark) {
+            dataset = dataset || [];
+            const ugels = Object.keys(UGEL_COLORS).filter(u => u !== "DRE Piura");
+
+            const masculinoData = ugels.map(ugel => {
+                return dataset.filter(r => r.UGEL === ugel && r.Sexo === "Masculino").reduce((s, r) => s + (r.Total || 0), 0);
+            });
+            const femeninoData = ugels.map(ugel => {
+                return dataset.filter(r => r.UGEL === ugel && r.Sexo === "Femenino").reduce((s, r) => s + (r.Total || 0), 0);
+            });
+
+            return {
+                labels: ugels,
+                datasets: [
+                    {
+                        label: "Masculino",
+                        data: masculinoData,
+                        backgroundColor: "#2563eb",
+                        borderColor: isDark ? 'rgba(0,0,0,0.3)' : 'rgba(255,255,255,0.4)',
+                        borderWidth: 1,
+                        borderRadius: 0,
+                        stack: 'Stack 0'
+                    },
+                    {
+                        label: "Femenino",
+                        data: femeninoData,
+                        backgroundColor: "#ec4899",
+                        borderColor: isDark ? 'rgba(0,0,0,0.3)' : 'rgba(255,255,255,0.4)',
+                        borderWidth: 1,
+                        borderRadius: 0,
+                        stack: 'Stack 0'
+                    }
+                ]
+            };
+        }
+
         function updateChartObject(chartId) {
             try {
                 const canvasEl = document.getElementById(chartId);
@@ -3267,11 +3521,14 @@
                 const isSexFiltered = window.activeFilters && (window.activeFilters.sex !== "Todos");
                 const isAreaFiltered = window.activeFilters && (window.activeFilters.area !== "Todas");
                 const isAnyFilterActive = isUgelFiltered || isLevelFiltered || isSexFiltered || isAreaFiltered;
+                const isYearFiltered = window.activeFilters && (window.activeFilters.year !== "Todos");
+                const isAnyFilterApplied = isYearFiltered || isAnyFilterActive;
 
                 // Handle year=Todos: show overlay and skip chart render for T1-T6
                 const isAllYears = window.activeFilters && window.activeFilters.year === "Todos";
                 const mainCharts = ["chart-t1","chart-t2","chart-t3","chart-t4","chart-t5","chart-t6"];
                 const mainChartsWithToggles = ["chart-t1","chart-t3","chart-t4","chart-t5","chart-t6"];
+                const isScatter = (isUgelFiltered || isSexFiltered) && mainCharts.includes(chartId);
 
                 // Toggle-button groups visibility (UGEL, Gestión, Área options) for charts 1, 3, 4, 5, 6
                 if (mainChartsWithToggles.includes(chartId)) {
@@ -3290,32 +3547,39 @@
                         const subSpan = ov.querySelector("span:nth-of-type(2)");
                         const iconEl = ov.querySelector("i");
 
-                        if (isSexFiltered && chartId !== "chart-t2") {
-                            // Sex filter active: hide all other charts and show "Este grafico no cuenta con este detalle"
-                            ov.classList.add("visible");
-                            if (mainSpan) mainSpan.innerText = "Este grafico no cuenta con este detalle";
-                            if (subSpan) subSpan.style.display = "none";
-                            if (iconEl) iconEl.className = "ph ph-info";
-                            
-                            // Destroy chart and return
-                            if (window.charts[chartId]) {
-                                window.charts[chartId].destroy();
-                                window.charts[chartId] = null;
-                            }
-                            return;
+                        let shouldHide = false;
+                        let customMainText = "";
+                        let customSubText = "";
+
+                        if (chartId === "chart-ranking") {
+                            shouldHide = isAllYears || isAnyFilterActive;
+                            customMainText = isAllYears ? "Selecciona un año específico" : "El ranking solo se muestra con el filtro de año";
+                            customSubText = isAllYears ? "El ranking no suma múltiples años" : "Oculto bajo otros filtros";
+                        } else if (chartId === "chart-t2" && isAreaFiltered) {
+                            shouldHide = true;
+                            customMainText = "Gráfico no disponible para este filtro";
+                            customSubText = "El gráfico de sexo se oculta al filtrar por área geográfica";
+                        } else if (isSexFiltered && chartId !== "chart-t2") {
+                            shouldHide = true;
+                            customMainText = "Este gráfico no cuenta con este detalle";
+                            customSubText = "Selecciona otro filtro para ver este detalle";
                         } else {
-                            // Restore overlay defaults
-                            if (mainSpan) mainSpan.innerText = "Selecciona algun tipo de filtro para mostrar el grafico";
-                            if (subSpan) {
-                                subSpan.innerText = (chartId === "chart-ranking") ? "El ranking no suma múltiples años" : "Los gráficos no suman múltiples años";
-                                subSpan.style.display = "";
-                            }
-                            if (iconEl) iconEl.className = "ph ph-calendar-x";
+                            shouldHide = !isAnyFilterApplied;
+                            customMainText = "Selecciona algún filtro para mostrar el gráfico";
+                            customSubText = "Los gráficos detallados se muestran al aplicar un filtro";
                         }
 
-                        // Handle year=Todos overlay logic
-                        if (isAllYears && !isAnyFilterActive) {
+                        if (shouldHide) {
                             ov.classList.add("visible");
+                            if (mainSpan) mainSpan.innerText = customMainText;
+                            if (subSpan) {
+                                subSpan.innerText = customSubText;
+                                subSpan.style.display = "";
+                            }
+                            if (iconEl) {
+                                iconEl.className = (customMainText.includes("no disponible") || customMainText.includes("no cuenta")) ? "ph ph-info" : "ph ph-calendar-x";
+                            }
+                            
                             if (window.charts[chartId]) {
                                 window.charts[chartId].destroy();
                                 window.charts[chartId] = null;
@@ -3327,8 +3591,8 @@
                     }
                 }
 
-                // If year=Todos and this is ranking, hide it (overlay shown in updateKPIs)
-                if (chartId === "chart-ranking" && window.activeFilters && window.activeFilters.year === "Todos") {
+                // If ranking should be hidden, skip rendering
+                if (chartId === "chart-ranking" && (isAllYears || isAnyFilterActive)) {
                     // Destroy existing chart and skip rendering
                     if (window.charts[chartId]) {
                         window.charts[chartId].destroy();
@@ -3421,8 +3685,8 @@
                     dimension = "UGEL"; // Force ranking to be UGEL
                 }
 
-                // If year=Todos and this is ranking, hide it (overlay shown in updateKPIs)
-                if (chartId === "chart-ranking" && window.activeFilters && window.activeFilters.year === "Todos") {
+                // If ranking should be hidden, skip rendering
+                if (chartId === "chart-ranking" && (isAllYears || isAnyFilterActive)) {
                     // Destroy existing chart and skip rendering
                     if (window.charts[chartId]) {
                         window.charts[chartId].destroy();
@@ -3433,7 +3697,9 @@
 
                 // Group and aggregate data
                 let aggregated = null;
-                if (isAnyFilterActive && mainCharts.includes(chartId)) {
+                if (chartId === "chart-t2" && !isScatter) {
+                    aggregated = getAggregateDataSexoUgel(dataset, isDark);
+                } else if (isAnyFilterActive && mainCharts.includes(chartId)) {
                     const grouped = {};
                     const historicalYears = ["2021", "2022", "2023", "2024", "2025"];
 
@@ -3559,26 +3825,242 @@
 
                 const ctx = canvasEl.getContext('2d');
 
+                // Helper to adjust color opacity for gradients and translucent fills
+                function adjustColorOpacity(color, opacity) {
+                    if (!color) return color;
+                    if (color.startsWith('#')) {
+                        let hex = color.replace('#', '');
+                        if (hex.length === 3) {
+                            hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+                        }
+                        const r = parseInt(hex.substring(0, 2), 16);
+                        const g = parseInt(hex.substring(2, 4), 16);
+                        const b = parseInt(hex.substring(4, 6), 16);
+                        return `rgba(${r}, ${g}, ${b}, ${opacity})`;
+                    } else if (color.startsWith('rgb')) {
+                        return color.replace(/rgb\(|rgba\(/, 'rgba(').replace(/\)/, `, ${opacity})`).replace(/,\s*[\d\.]+\s*\)/, `, ${opacity})`);
+                    } else if (color.startsWith('hsl')) {
+                        return color.replace('hsl', 'hsla').replace(')', `, ${opacity})`);
+                    }
+                    return color;
+                }
+
+                // Helper to create vertical/horizontal linear gradients on canvas
+                function createCanvasGradient(solidColor, isHorizontal = false) {
+                    try {
+                        const width = canvasEl.clientWidth || 400;
+                        const height = canvasEl.clientHeight || 250;
+                        const grad = isHorizontal
+                            ? ctx.createLinearGradient(0, 0, width, 0)
+                            : ctx.createLinearGradient(0, 0, 0, height);
+                        grad.addColorStop(0, solidColor);
+                        grad.addColorStop(1, adjustColorOpacity(solidColor, 0.22));
+                        return grad;
+                    } catch (e) {
+                        return solidColor;
+                    }
+                }
+
                 // Destroy previous chart instance if exists
                 if (window.charts[chartId]) {
                     window.charts[chartId].destroy();
                 }
 
+                // isScatter already defined at the top
+
+                // Helper para generar colores HSL armoniosos a partir de texto
+                function getHashColor(str) {
+                    let hash = 0;
+                    for (let i = 0; i < str.length; i++) {
+                        hash = str.charCodeAt(i) + ((hash << 5) - hash);
+                    }
+                    const h = Math.abs(hash) % 360;
+                    return `hsl(${h}, 70%, 55%)`;
+                }
+
+                // Use linear gradients for bar charts to elevate visual depth
+                let finalBackground = colors;
+                if (!isScatter && chartId !== "chart-t2") {
+                    const isHorizontal = (chartId === "chart-ranking");
+                    if (Array.isArray(colors)) {
+                        finalBackground = colors.map(c => createCanvasGradient(c, isHorizontal));
+                    } else if (typeof colors === 'string') {
+                        finalBackground = createCanvasGradient(colors, isHorizontal);
+                    }
+                }
+
+                let chartLabels = aggregated.labels;
+                let chartDatasets = aggregated.datasets || [{
+                    label: chartTitle || 'Cantidad',
+                    data: aggregated.data,
+                    backgroundColor: finalBackground,
+                    borderColor: colors,
+                    borderWidth: 1.5,
+                    borderRadius: (chartId === "chart-ranking") ? { topLeft: 0, topRight: 6, bottomLeft: 0, bottomRight: 6 } : 6,
+                    barPercentage: 0.65
+                }];
+
+                if (isScatter) {
+                    const historicalYears = ["2021", "2022", "2023", "2024", "2025"];
+                    chartLabels = historicalYears;
+
+                    const categoriesSet = new Set();
+                    aggregated.labels.forEach(lbl => {
+                        const parts = lbl.split(" - ");
+                        if (parts.length === 2) {
+                            categoriesSet.add(parts[0]);
+                        }
+                    });
+                    const categories = Array.from(categoriesSet);
+
+                    chartDatasets = categories.map(cat => {
+                        const dataPoints = historicalYears.map(yr => {
+                            const matchIndex = aggregated.labels.indexOf(`${cat} - ${yr}`);
+                            return matchIndex !== -1 ? aggregated.data[matchIndex] : null;
+                        });
+
+                        let catColor = dataColor;
+                        if (cat === "Masculino" || cat === "Femenino") {
+                            catColor = (cat === "Masculino") ? "#2563eb" : "#ec4899";
+                        } else if (cat === "Pública" || cat === "Privada") {
+                            catColor = (cat === "Pública") ? "#06b6d4" : "#f59e0b";
+                        } else if (cat === "Urbana" || cat === "Rural") {
+                            catColor = (cat === "Urbana") ? "#0891b2" : "#d97706";
+                        } else if (cat.startsWith("UGEL ") || cat === "DRE Piura") {
+                            catColor = getUgelColor(cat);
+                        } else {
+                            const LEVEL_COLORS = {
+                                "Inicial": "#10b981",              // Verde
+                                "Primaria": "#3b82f6",             // Azul
+                                "Secundaria": "#6366f1",           // Violeta/Índigo
+                                "Básica Alternativa": "#f59e0b",    // Naranja
+                                "Básica Especial": "#8b5cf6",       // Púrpura
+                                "Técnico-Productiva": "#ec4899",   // Rosado
+                                "Superior Tecnológica": "#f43f5e",  // Rosa fuerte
+                                "Superior Pedagógica": "#14b8a6",   // Turquesa
+                                "Superior Artística": "#06b6d4"     // Celeste
+                            };
+                            catColor = LEVEL_COLORS[cat] || getHashColor(cat);
+                        }
+
+                        const YEAR_COLORS = {
+                            "2021": "#3b82f6",
+                            "2022": "#10b981",
+                            "2023": "#f59e0b",
+                            "2024": "#8b5cf6",
+                            "2025": "#e11d48"
+                        };
+                        const pointColors = historicalYears.map(yr => YEAR_COLORS[yr] || catColor);
+
+                        return {
+                            label: cat,
+                            data: dataPoints,
+                            backgroundColor: adjustColorOpacity(catColor, 0.08), // Translucent fill under line
+                            borderColor: catColor,
+                            borderWidth: 2.5,
+                            tension: 0.22, // smoother cubic Bezier curve
+                            showLine: true,
+                            pointRadius: 6,
+                            pointHoverRadius: 8,
+                            pointBackgroundColor: pointColors,
+                            pointBorderColor: pointColors,
+                            fill: true // Enable translucent area fill
+                        };
+                    });
+                }
+
+                // Custom datalabels plugin to draw quantity and percentage inside/above chart elements
+                const customDatalabelsPlugin = {
+                    id: 'customDatalabels',
+                    afterDatasetsDraw(chart) {
+                        const { ctx } = chart;
+                        const type = chart.config.type;
+                        if (type !== 'bar' && type !== 'doughnut') return;
+
+                        ctx.save();
+                        chart.data.datasets.forEach((dataset, i) => {
+                            const meta = chart.getDatasetMeta(i);
+                            meta.data.forEach((element, index) => {
+                                const dataVal = dataset.data[index];
+                                if (dataVal === null || dataVal === undefined) return;
+
+                                const total = dataset.data.reduce((sum, val) => sum + (val || 0), 0);
+                                const pct = total > 0 ? ((dataVal / total) * 100).toFixed(1) : 0;
+
+                                const qtyText = dataVal.toLocaleString();
+                                const pctText = `${pct}%`;
+
+                                if (type === 'bar') {
+                                    if (chart.options.indexAxis === 'y') {
+                                        // Horizontal bar chart (chart-ranking) - NO line break!
+                                        ctx.font = 'bold 8.5px Inter, sans-serif';
+                                        ctx.fillStyle = textColor;
+                                        ctx.textAlign = 'left';
+                                        ctx.textBaseline = 'middle';
+                                        ctx.fillText(`${qtyText} (${pctText})`, element.x + 6, element.y);
+                                    } else if (chart.options.scales && chart.options.scales.x && chart.options.scales.x.stacked) {
+                                        // Stacked bar chart (chart-t2) - Draw inside segment!
+                                        ctx.textAlign = 'center';
+                                        ctx.textBaseline = 'middle';
+                                        
+                                        const centerY = element.y + (element.base - element.y) / 2;
+                                        const segmentHeight = Math.abs(element.base - element.y);
+                                        
+                                        // Calcular porcentaje respecto al total de la columna (stack)
+                                        const ugelTotal = chart.data.datasets.reduce((sum, ds) => sum + (ds.data[index] || 0), 0);
+                                        const ugelPct = ugelTotal > 0 ? ((dataVal / ugelTotal) * 100).toFixed(1) : 0;
+                                        const ugelPctText = `${ugelPct}%`;
+
+                                        ctx.fillStyle = '#ffffff'; // Texto blanco para contraste
+                                        ctx.font = 'bold 7.5px Inter, sans-serif';
+
+                                        if (segmentHeight > 20) {
+                                            ctx.fillText(qtyText, element.x, centerY - 5);
+                                            ctx.fillText(ugelPctText, element.x, centerY + 5);
+                                        } else if (segmentHeight > 9) {
+                                            ctx.fillText(ugelPctText, element.x, centerY);
+                                        }
+                                    } else {
+                                        // Standard vertical bar chart
+                                        ctx.font = 'bold 8px Inter, sans-serif';
+                                        ctx.fillStyle = textColor;
+                                        ctx.textAlign = 'center';
+                                        ctx.textBaseline = 'bottom';
+                                        ctx.fillText(qtyText, element.x, element.y - 13);
+                                        ctx.fillText(pctText, element.x, element.y - 3);
+                                    }
+                                } else if (type === 'doughnut') {
+                                    // Don't draw labels for very small slices (less than 4%) to avoid visual overlapping
+                                    if (pct < 4.0) return;
+
+                                    // Calculate center of the doughnut slice geometrically
+                                    const centerAngle = element.startAngle + (element.endAngle - element.startAngle) / 2;
+                                    const r = element.innerRadius + (element.outerRadius - element.innerRadius) / 2;
+                                    const x = element.x + Math.cos(centerAngle) * r;
+                                    const y = element.y + Math.sin(centerAngle) * r;
+
+                                    ctx.font = 'bold 8.5px Inter, sans-serif';
+                                    ctx.fillStyle = '#ffffff'; // White text inside slices for better contrast
+                                    ctx.textAlign = 'center';
+                                    ctx.textBaseline = 'middle';
+
+                                    ctx.fillText(qtyText, x, y - 6);
+                                    ctx.fillText(pctText, x, y + 6);
+                                }
+                            });
+                        });
+                        ctx.restore();
+                    }
+                };
+
                 // Chart Configuration
                 const config = {
-                    type: (chartId === "chart-ranking") ? 'bar' : 'bar',
+                    type: isScatter ? 'line' : ((chartId === "chart-ranking") ? 'bar' : 'bar'),
                     data: {
-                        labels: aggregated.labels,
-                        datasets: [{
-                            label: chartTitle || 'Cantidad',
-                            data: aggregated.data,
-                            backgroundColor: colors,
-                            borderColor: isDark ? 'rgba(0,0,0,0.3)' : 'rgba(255,255,255,0.4)',
-                            borderWidth: 1,
-                            borderRadius: 6,
-                            barPercentage: 0.65
-                        }]
+                        labels: chartLabels,
+                        datasets: chartDatasets
                     },
+                    plugins: [customDatalabelsPlugin],
                     options: {
                         indexAxis: (chartId === "chart-ranking") ? 'y' : 'x',
                         responsive: true,
@@ -3597,8 +4079,11 @@
                                 callbacks: {
                                     label: function(context) {
                                         const dataset = context.dataset;
-                                        const total = dataset.data.reduce((sum, val) => sum + (val || 0), 0);
                                         const currentValue = context.raw || 0;
+                                        if (isScatter) {
+                                            return ` ${dataset.label} (${context.label}): ${currentValue.toLocaleString()}`;
+                                        }
+                                        const total = dataset.data.reduce((sum, val) => sum + (val || 0), 0);
                                         const percentage = total > 0 ? ((currentValue / total) * 100).toFixed(1) : 0;
                                         return ` ${context.label || 'Valor'}: ${currentValue.toLocaleString()} (${percentage}%)`;
                                     }
@@ -3608,11 +4093,15 @@
                         scales: {
                             x: {
                                 grid: { color: gridColor },
-                                ticks: { color: textColor, font: { family: 'Inter', size: 9 } }
+                                ticks: { color: textColor, font: { family: 'Inter', size: 9 } },
+                                grace: (chartId === "chart-ranking") ? '18%' : 0,
+                                stacked: (chartId === "chart-t2" && !isScatter) ? true : false
                             },
                             y: {
                                 grid: { color: gridColor },
-                                ticks: { color: textColor, font: { family: 'Inter', size: 9 } }
+                                ticks: { color: textColor, font: { family: 'Inter', size: 9 } },
+                                grace: (chartId !== "chart-ranking") ? '18%' : 0,
+                                stacked: (chartId === "chart-t2" && !isScatter) ? true : false
                             }
                         }
                     }
@@ -3631,6 +4120,14 @@
                     delete config.options.scales;
                     config.data.datasets[0].borderRadius = 2;
                     config.data.datasets[0].borderWidth = 2;
+                }
+
+                if (isScatter || (chartId === "chart-t2" && !isScatter)) {
+                    config.options.plugins.legend = {
+                        display: true,
+                        position: 'bottom',
+                        labels: { color: textColor, font: { family: 'Inter', size: 9 } }
+                    };
                 }
 
                 window.charts[chartId] = new Chart(ctx, config);
@@ -3919,13 +4416,17 @@
                 attributionControl: false
             });
 
-            // Config Tile Styles
-            lightTileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-                maxZoom: 18
+            // Config Tile Styles (Esri Canvas Light & Dark - No API Key required)
+            lightTileLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+                maxZoom: 18,
+                maxNativeZoom: 16,
+                attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ'
             });
 
-            darkTileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-                maxZoom: 18
+            darkTileLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+                maxZoom: 18,
+                maxNativeZoom: 16,
+                attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ'
             });
 
             // Add tile depending on current theme
